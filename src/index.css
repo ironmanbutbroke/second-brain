@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  /* Warm dark-cozy palette */
+  --color-night: #14100d;        /* page background */
+  --color-panel: #1e1812;        /* card / panel background */
+  --color-panel-2: #261f17;      /* raised panel */
+  --color-line: #382d20;         /* borders */
+  --color-ink: #ede3d2;          /* main text */
+  --color-ink-dim: #a8977e;      /* secondary text */
+  --color-ink-faint: #6f6250;    /* tertiary text */
+  --color-candle: #f0b866;       /* warm accent / glow */
+  --color-ember: #d97b3f;
+
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --shadow-door: 0 0 0 1px rgba(240, 184, 102, 0.06), 0 10px 30px -12px rgba(0, 0, 0, 0.8);
+  --shadow-glow: 0 0 24px -4px var(--tw-shadow-color, rgba(240, 184, 102, 0.25));
+}
+
+html {
+  background: var(--color-night);
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 700px at 50% -10%, rgba(240, 184, 102, 0.07), transparent 60%),
+    radial-gradient(900px 600px at 110% 110%, rgba(217, 123, 63, 0.05), transparent 60%),
+    var(--color-night);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Room entrance transition */
+@keyframes room-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.room-enter { animation: room-enter 0.35s ease-out both; }
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  46% { opacity: 0.92; }
+  52% { opacity: 0.98; }
+  60% { opacity: 0.9; }
+}
+.candle-flicker { animation: flicker 4.5s ease-in-out infinite; }
+
+/* Scrollbars that don't ruin the mood */
+* { scrollbar-width: thin; scrollbar-color: #3a2f22 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #3a2f22; border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+input, textarea, select {
+  font-family: inherit;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.8) sepia(0.4);
+}
+
+/* CV print stylesheet — the Studio room prints clean on white */
+@media print {
+  body { background: #fff !important; color: #111 !important; padding: 0; }
+  .no-print { display: none !important; }
+  .print-sheet {
+    display: block !important;
+    color: #111;
+    background: #fff;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+}
+.print-sheet { display: none; }
