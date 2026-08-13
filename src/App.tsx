@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import { Concierge } from './ai/Concierge'
+import { UndoToast } from './ui/UndoToast'
 
 // Rooms load on demand so the Hall opens fast on a tablet.
 const Hall = lazy(() => import('./rooms/Hall'))
@@ -41,6 +42,7 @@ export default function App() {
         </Routes>
       </Suspense>
       <Concierge />
+      <UndoToast />
     </HashRouter>
   )
 }

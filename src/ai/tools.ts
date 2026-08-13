@@ -1,9 +1,9 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { useTodos, type Priority } from '../store/todos'
 import { usePlanning } from '../store/planning'
-import { useStudy } from '../store/study'
+import { useStudy, type HolePriority } from '../store/study'
 import { useWork } from '../store/work'
-import { useGym } from '../store/gym'
+import { useGym, type MealLabel } from '../store/gym'
 import { useDreams } from '../store/dreams'
 import { useUtility, type MoneyKind, type Recurrence, type ReminderKind } from '../store/utility'
 import { monthKey, todayKey, weekKey } from '../lib/dates'
@@ -77,10 +77,15 @@ export const TOOL_DEFS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   },
   {
     name: 'add_rabbit_hole',
-    description: 'Park a topic the user wants to go deep on later, in the Study room.',
+    description:
+      'Park a topic the user wants to go deep on later, in the Study room. Priority sets how big the topic is: high = a major subject worth real time, med = good to learn, low = a small curiosity.',
     input_schema: {
       type: 'object',
-      properties: { topic: { type: 'string' }, note: { type: 'string' } },
+      properties: {
+        topic: { type: 'string' },
+        priority: { type: 'string', enum: ['high', 'med', 'low'] },
+        note: { type: 'string' },
+      },
       required: ['topic'],
     },
   },
@@ -180,6 +185,33 @@ export const TOOL_DEFS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     },
   },
   {
+    name: 'log_meal',
+    description:
+      'Record a meal in the Gym Room meals table — what they ate and when. Use when they mention food they have eaten.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        label: { type: 'string', enum: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] },
+        items: { type: 'array', items: { type: 'string' }, description: 'The foods eaten' },
+        time: { type: 'string', description: 'HH:MM. Omit for now.' },
+      },
+      required: ['label', 'items'],
+    },
+  },
+  {
+    name: 'set_exercise_weight',
+    description:
+      "Update the working weight on an existing exercise in the gym table (matched by name). This also records it in the lift history, so use it when they say they lifted something.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Existing exercise name to match' },
+        weight: { type: 'number', description: 'Working weight in kg' },
+      },
+      required: ['name', 'weight'],
+    },
+  },
+  {
     name: 'add_money_entry',
     description: 'Log money in or out.',
     input_schema: {
@@ -241,8 +273,10 @@ export const EXECUTORS: Record<string, Executor> = {
 
   add_rabbit_hole: (i) => {
     const topic = str(i.topic)
-    useStudy.getState().addRabbitHole(topic, str(i.note) || undefined)
-    return { label: `📚 rabbit hole: ${topic}`, result: `Parked "${topic}" as a rabbit hole.` }
+    const p = str(i.priority, 'med')
+    const priority: HolePriority = p === 'high' || p === 'low' ? p : 'med'
+    useStudy.getState().addRabbitHole(topic, priority, str(i.note) || undefined)
+    return { label: `📚 rabbit hole: ${topic}`, result: `Parked "${topic}" (${priority}).` }
   },
 
   add_reading: (i) => {
@@ -307,6 +341,30 @@ export const EXECUTORS: Record<string, Executor> = {
       amount: i.amount !== undefined ? num(i.amount) : undefined,
     })
     return { label: `🔔 reminder: ${label}`, result: `Added reminder "${label}".` }
+  },
+
+  log_meal: (i) => {
+    const label = str(i.label, 'Snack') as MealLabel
+    const items = Array.isArray(i.items) ? i.items.map((x) => String(x)).filter(Boolean) : []
+    if (items.length === 0) return { label: '⚠️ no food listed', result: 'No food items were given.' }
+    const time = /^\d{2}:\d{2}$/.test(str(i.time))
+      ? str(i.time)
+      : new Date().toTimeString().slice(0, 5)
+    useGym.getState().addMeal(label, time, items)
+    return { label: `🍽️ ${label}: ${items.join(', ')}`, result: `Logged ${label} at ${time}.` }
+  },
+
+  set_exercise_weight: (i) => {
+    const { exercises, setExerciseWeight } = useGym.getState()
+    const ex = findByName(exercises, str(i.name))
+    if (!ex)
+      return {
+        label: `⚠️ no exercise "${str(i.name)}"`,
+        result: `No exercise matching "${str(i.name)}". Existing: ${exercises.map((x) => x.name).join(', ') || 'none'}.`,
+      }
+    const w = num(i.weight)
+    setExerciseWeight(ex.id, w)
+    return { label: `🏋️ ${ex.name} → ${w}kg`, result: `Set ${ex.name} to ${w}kg and logged it.` }
   },
 
   add_money_entry: (i) => {

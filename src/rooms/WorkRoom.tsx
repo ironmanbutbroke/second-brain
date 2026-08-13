@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { RoomShell } from '../ui/RoomShell'
-import { Bar, Button, Chip, Empty, Input, Panel, PanelTitle, Select, Stat, Textarea } from '../ui/kit'
+import { TabbedRoom } from '../ui/RoomShell'
+import { Bar, Button, Chip, DeleteButton, Empty, Input, Panel, PanelTitle, Select, Stat, Textarea } from '../ui/kit'
+import { removeWithUndo } from '../store/undo'
 import { roomById } from './registry'
 import { useWork, type ProjectStatus } from '../store/work'
 import { fmtTimeAgo, lastNDayKeys, dayKey } from '../lib/dates'
@@ -14,6 +15,11 @@ const STATUS_COLOR: Record<ProjectStatus, string> = {
   done: '#84c284',
 }
 const STATUSES: ProjectStatus[] = ['idea', 'active', 'paused', 'done']
+
+const TABS = [
+  { id: 'projects', label: 'Projects', icon: '\u{1F528}' },
+  { id: 'log', label: 'Log', icon: '\u{23F1}\uFE0F' },
+]
 
 export default function WorkRoom() {
   const w = useWork()
@@ -29,8 +35,7 @@ export default function WorkRoom() {
     .reduce((a, x) => a + x.minutes, 0)
   const activeCount = w.projects.filter((p) => p.status === 'active').length
 
-  return (
-    <RoomShell room={room}>
+  const projectsPanel = (
       <Panel accent={room.accent}>
         <PanelTitle accent={room.accent}>Projects</PanelTitle>
 
@@ -149,7 +154,14 @@ export default function WorkRoom() {
                       <span className="text-xs text-ink-faint">
                         updated {fmtTimeAgo(p.updatedAt)}
                       </span>
-                      <Button variant="danger" onClick={() => w.removeProject(p.id)}>
+                      <Button
+                        variant="danger"
+                        onClick={() =>
+                          removeWithUndo(p.name, useWork, ['projects', 'sessions'], () =>
+                            w.removeProject(p.id),
+                          )
+                        }
+                      >
                         Delete project
                       </Button>
                     </div>
@@ -160,7 +172,9 @@ export default function WorkRoom() {
           })}
         </ul>
       </Panel>
+  )
 
+  const logPanel = (
       <Panel accent={room.accent}>
         <PanelTitle accent={room.accent}>Work log</PanelTitle>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -210,18 +224,24 @@ export default function WorkRoom() {
                 <span className="flex-1 text-ink-dim">{x.note || '—'}</span>
                 <span className="tabular-nums text-ink-dim">{x.minutes}m</span>
                 <span className="text-xs text-ink-faint">{fmtTimeAgo(x.at)}</span>
-                <button
-                  onClick={() => w.removeWorkSession(x.id)}
-                  aria-label="Delete entry"
-                  className="text-ink-faint opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100"
-                >
-                  ✕
-                </button>
+                <DeleteButton
+                  label="Delete entry"
+                  onClick={() =>
+                    removeWithUndo(x.note || `${x.minutes}m of work`, useWork, ['sessions'], () =>
+                      w.removeWorkSession(x.id),
+                    )
+                  }
+                />
               </li>
             )
           })}
         </ul>
       </Panel>
-    </RoomShell>
+  )
+
+  return (
+    <TabbedRoom room={room} tabs={TABS}>
+      {(tab) => (tab === 'log' ? logPanel : projectsPanel)}
+    </TabbedRoom>
   )
 }

@@ -22,9 +22,23 @@ export interface HouseDigest {
   todos: { today: number; done: number; overdue: number; open: string[] }
   habits: { name: string; streak: number; rate14d: number; targetPerWeek: number; doneToday: boolean; ageDays: number }[]
   plans: { day: string[]; week: string[]; month: string[] }
-  study: { minutesThisWeek: number; minutesLastWeek: number; recentSubjects: string[]; reading: { toRead: number; reading: number; done: number }; rabbitHoles: string[] }
+  study: {
+    minutesThisWeek: number
+    minutesLastWeek: number
+    recentSubjects: string[]
+    reading: { toRead: number; reading: number; done: number }
+    rabbitHoles: { topic: string; priority: string }[]
+    courses: { name: string; lecturesDone: number; lectureTotal: number }[]
+    exams: { title: string; course?: string; date?: string; mark?: string }[]
+  }
   work: { projects: { name: string; status: string; progress: number; nextAction: string }[]; minutesThisWeek: number }
-  gym: { programs: { name: string; done: number; total: number }[]; recentLifts: string[]; lastWorkoutDaysAgo: number | null }
+  gym: {
+    programs: { name: string; done: number; total: number }[]
+    recentLifts: string[]
+    lastWorkoutDaysAgo: number | null
+    splits: { id: string; name: string; exercises: string[] }[]
+    recentMeals: string[]
+  }
   dreams: { open: { title: string; progress: number; daysLeft: number | null }[]; achieved: number }
   money: { currency: string; income: number; expense: number; net: number; subscriptions: number; topCategories: [string, number][] }
   reminders: { dueToday: string[]; total: number }
@@ -108,7 +122,21 @@ export const buildDigest = (): HouseDigest => {
         reading: study.readings.filter((r) => r.status === 'reading').length,
         done: study.readings.filter((r) => r.status === 'done').length,
       },
-      rabbitHoles: study.rabbitHoles.filter((r) => !r.explored).map((r) => r.topic).slice(0, 10),
+      rabbitHoles: study.rabbitHoles
+        .filter((r) => !r.explored)
+        .map((r) => ({ topic: r.topic, priority: r.priority }))
+        .slice(0, 12),
+      courses: study.courses.map((c) => ({
+        name: c.name,
+        lecturesDone: c.lecturesDone,
+        lectureTotal: c.lectureTotal,
+      })),
+      exams: study.exams.slice(0, 12).map((e) => ({
+        title: e.title,
+        course: study.courses.find((c) => c.id === e.courseId)?.name,
+        date: e.date,
+        mark: e.mark !== undefined && e.outOf ? `${e.mark}/${e.outOf}` : undefined,
+      })),
     },
     work: {
       projects: work.projects.map((p) => ({
@@ -127,6 +155,17 @@ export const buildDigest = (): HouseDigest => {
       })),
       recentLifts: lifts.slice(0, 8).map((l) => `${l.exercise} ${l.weight}kg ×${l.sets}×${l.reps}`),
       lastWorkoutDaysAgo: lastGymAt > 0 ? daysBetween(dayKey(new Date(lastGymAt)), today) : null,
+      splits: gym.splits.map((sp) => ({
+        id: sp.id,
+        name: sp.name,
+        exercises: gym.exercises
+          .filter((e) => e.split === sp.id)
+          .sort((a, b) => a.order - b.order)
+          .map((e) => `${e.name} ${e.weight}kg ×${e.sets}×${e.reps}`),
+      })),
+      recentMeals: gym.meals
+        .slice(0, 10)
+        .map((m) => `${m.day} ${m.time} ${m.label}: ${m.items.join(', ')}`),
     },
     dreams: {
       open: dreams.goals
@@ -251,6 +290,22 @@ export const localInsights = (d: HouseDigest): Insight[] => {
     })
   }
 
+  const behind = d.study.courses.filter((c) => c.lectureTotal > 0 && c.lecturesDone / c.lectureTotal < 0.4)
+  if (behind.length && d.study.courses.length)
+    out.push({
+      tone: 'warn',
+      room: 'study',
+      text: `${behind.map((c) => c.name).join(', ')} ${behind.length === 1 ? 'is' : 'are'} under 40% of lectures done.`,
+    })
+
+  const gradedExams = d.study.exams.filter((e) => e.mark)
+  if (gradedExams.length)
+    out.push({
+      tone: 'good',
+      room: 'study',
+      text: `${gradedExams.length} exam${gradedExams.length === 1 ? '' : 's'} marked so far — latest: ${gradedExams[0].title} ${gradedExams[0].mark}.`,
+    })
+
   for (const n of d.neglectedRooms.slice(0, 2)) {
     // Room names like "The Workshop" already carry their article.
     const name = /^the /i.test(n.room) ? n.room : `the ${n.room}`
@@ -283,7 +338,10 @@ export const reviewQuestions = (d: HouseDigest): string[] => {
   for (const p of stalled.slice(0, 1))
     qs.push(`"${p.name}" has been active but barely moved. Is it still worth your time this month?`)
 
-  if (d.study.rabbitHoles.length >= 4)
+  const bigHoles = d.study.rabbitHoles.filter((h) => h.priority === 'high')
+  if (bigHoles.length >= 2)
+    qs.push(`You've marked ${bigHoles.length} rabbit holes as big: ${bigHoles.slice(0, 3).map((h) => h.topic).join(', ')}. Which ONE gets your time next?`)
+  else if (d.study.rabbitHoles.length >= 4)
     qs.push(`You have ${d.study.rabbitHoles.length} rabbit holes parked. Which ONE do you actually want to go deep on next?`)
 
   if (d.dreams.open.length >= 4)

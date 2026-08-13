@@ -21,6 +21,19 @@ export const restorePhotos = async (photos: Record<string, string>) => {
 }
 
 /**
+ * Deleting a photo only drops its reference, so Undo can put it back. This
+ * sweeps blobs nothing points at any more — run at startup, long after any
+ * undo window has closed.
+ */
+export const gcPhotos = async (referenced: Set<string>) => {
+  for (const [k] of await entries<string, string>()) {
+    if (typeof k === 'string' && k.startsWith('photo:') && !referenced.has(k.slice(6))) {
+      await del(k)
+    }
+  }
+}
+
+/**
  * Shrink an image file to a max dimension and re-encode as JPEG so a phone
  * photo doesn't eat 8MB of storage. Returns a data URL.
  */

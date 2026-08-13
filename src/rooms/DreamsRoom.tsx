@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react'
-import { RoomShell } from '../ui/RoomShell'
-import { Bar, Button, Empty, Input, Panel, PanelTitle, Stat } from '../ui/kit'
+import { TabbedRoom } from '../ui/RoomShell'
+import { Bar, Button, DeleteButton, Empty, Input, Panel, PanelTitle, Stat } from '../ui/kit'
+import { removeWithUndo } from '../store/undo'
 import { roomById } from './registry'
 import { goalProgress, useDreams } from '../store/dreams'
 import { daysBetween, fmtDay, todayKey } from '../lib/dates'
 
 const room = roomById('dreams')
+
+const TABS = [
+  { id: 'chasing', label: 'Chasing', icon: '\u{1F3AF}' },
+  { id: 'won', label: 'Trophies', icon: '\u{1F3C6}' },
+]
 
 export default function DreamsRoom() {
   const d = useDreams()
@@ -31,8 +37,8 @@ export default function DreamsRoom() {
     return `“${g.title}” — ${pct}% there. Small step today counts.`
   }, [open])
 
-  return (
-    <RoomShell room={room}>
+  const chasingPanel = (
+    <>
       {nudge && (
         <div
           className="candle-flicker rounded-2xl border p-4 text-center"
@@ -107,13 +113,10 @@ export default function DreamsRoom() {
                       {left !== null && left >= 0 ? `${left}d left` : 'overdue'} · {fmtDay(g.targetDate)}
                     </span>
                   )}
-                  <button
-                    onClick={() => d.removeGoal(g.id)}
-                    aria-label="Delete goal"
-                    className="shrink-0 text-ink-faint hover:text-red-400"
-                  >
-                    ✕
-                  </button>
+                  <DeleteButton
+                    label={`Delete ${g.title}`}
+                    onClick={() => removeWithUndo(g.title, useDreams, ['goals'], () => d.removeGoal(g.id))}
+                  />
                 </div>
 
                 <div className="mt-2.5">
@@ -137,13 +140,14 @@ export default function DreamsRoom() {
                       <span className={`flex-1 text-xs ${m.done ? 'text-ink-faint line-through' : 'text-ink-dim'}`}>
                         {m.text}
                       </span>
-                      <button
-                        onClick={() => d.removeMilestone(g.id, m.id)}
-                        aria-label="Remove milestone"
-                        className="text-xs text-ink-faint opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100"
-                      >
-                        ✕
-                      </button>
+                      <DeleteButton
+                        label={`Remove ${m.text}`}
+                        onClick={() =>
+                          removeWithUndo(m.text, useDreams, ['goals'], () =>
+                            d.removeMilestone(g.id, m.id),
+                          )
+                        }
+                      />
                     </li>
                   ))}
                 </ul>
@@ -171,8 +175,10 @@ export default function DreamsRoom() {
           })}
         </div>
       </Panel>
+    </>
+  )
 
-      {won.length > 0 && (
+  const wonPanel = (
         <Panel accent={room.accent}>
           <PanelTitle accent={room.accent}>The trophy wall</PanelTitle>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -194,7 +200,7 @@ export default function DreamsRoom() {
                 <button
                   onClick={() => d.achieveGoal(g.id)}
                   aria-label="Move back to active"
-                  className="text-xs text-ink-faint opacity-0 transition-opacity hover:text-ink group-hover:opacity-100"
+                  className="text-xs text-ink-faint transition-colors hover:text-ink"
                 >
                   undo
                 </button>
@@ -202,7 +208,23 @@ export default function DreamsRoom() {
             ))}
           </div>
         </Panel>
-      )}
-    </RoomShell>
+  )
+
+  return (
+    <TabbedRoom room={room} tabs={TABS}>
+      {(tab) =>
+        tab === 'won' ? (
+          won.length > 0 ? (
+            wonPanel
+          ) : (
+            <Panel>
+              <Empty>No trophies yet. Finish something and mark it achieved.</Empty>
+            </Panel>
+          )
+        ) : (
+          chasingPanel
+        )
+      }
+    </TabbedRoom>
   )
 }

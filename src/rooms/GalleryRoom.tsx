@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react'
-import { RoomShell } from '../ui/RoomShell'
+import { TabbedRoom } from '../ui/RoomShell'
 import { Button, Chip, Empty, Input, Panel, PanelTitle } from '../ui/kit'
+import { removeWithUndo } from '../store/undo'
 import { PhotoImg } from '../ui/PhotoImg'
 import { roomById } from './registry'
 import { useGallery } from '../store/gallery'
 import { fileToScaledDataUrl } from '../lib/photos'
 
 const room = roomById('gallery')
+
+const TABS = [
+  { id: 'wall', label: 'The wall', icon: '\u{1F5BC}\uFE0F' },
+  { id: 'pinned', label: 'Pinned', icon: '\u{1F4CC}' },
+]
 
 export default function GalleryRoom() {
   const g = useGallery()
@@ -19,7 +25,10 @@ export default function GalleryRoom() {
   const [tagFilter, setTagFilter] = useState<string | null>(null)
 
   const allTags = [...new Set(g.photos.flatMap((p) => p.tags))]
-  const visible = tagFilter ? g.photos.filter((p) => p.tags.includes(tagFilter)) : g.photos
+  const visibleFor = (tab: string) => {
+    const base = tab === 'pinned' ? g.photos.filter((p) => p.pinned) : g.photos
+    return tagFilter ? base.filter((p) => p.tags.includes(tagFilter)) : base
+  }
 
   const onFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -44,8 +53,7 @@ export default function GalleryRoom() {
     }
   }
 
-  return (
-    <RoomShell room={room}>
+  const addPanel = (
       <Panel accent={room.accent}>
         <PanelTitle accent={room.accent}>Add a vibe</PanelTitle>
         <p className="mb-3 text-xs text-ink-faint">
@@ -86,15 +94,22 @@ export default function GalleryRoom() {
           </div>
         )}
       </Panel>
+  )
 
+  const wallPanel = (tab: string) => {
+    const visible = visibleFor(tab)
+    return (
       <Panel accent={room.accent}>
         <PanelTitle accent={room.accent}>
-          The wall {visible.length > 0 && <span className="text-sm text-ink-faint">· {visible.length}</span>}
+          {tab === 'pinned' ? 'On the hall wall' : 'The wall'}{' '}
+          {visible.length > 0 && <span className="text-sm text-ink-faint">· {visible.length}</span>}
         </PanelTitle>
 
         {visible.length === 0 ? (
           <Empty>
-            Nothing on the wall yet. Add pictures of places, bodies, rooms, work — the life you're aiming at.
+            {tab === 'pinned'
+              ? 'Nothing pinned yet. Tap the pin on a photo and it hangs in the Hall.'
+              : "Nothing on the wall yet. Add pictures of places, bodies, rooms, work — the life you're aiming at."}
           </Empty>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -117,10 +132,14 @@ export default function GalleryRoom() {
                 >
                   {p.pinned ? '📌' : '📍'}
                 </button>
-                <button
-                  onClick={() => g.removePhoto(p.id)}
+<button
+                  onClick={() =>
+                    removeWithUndo(p.caption || 'a photo', useGallery, ['photos'], () =>
+                      g.removePhoto(p.id),
+                    )
+                  }
                   aria-label="Delete photo"
-                  className="absolute right-1.5 top-1.5 rounded-lg bg-night/60 px-1.5 py-1 text-xs text-ink-dim opacity-0 backdrop-blur-sm transition-opacity hover:text-red-400 group-hover:opacity-100"
+                  className="absolute right-1.5 top-1.5 rounded-lg bg-night/70 px-1.5 py-1 text-xs text-ink-dim backdrop-blur-sm transition-colors hover:text-red-400"
                 >
                   ✕
                 </button>
@@ -133,8 +152,10 @@ export default function GalleryRoom() {
           </div>
         )}
       </Panel>
+    )
+  }
 
-      {zoom && (
+  const overlay = zoom && (
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-night/90 p-4 backdrop-blur-sm"
           onClick={() => setZoom(null)}
@@ -149,7 +170,17 @@ export default function GalleryRoom() {
             close
           </button>
         </div>
+    )
+
+  return (
+    <TabbedRoom room={room} tabs={TABS}>
+      {(tab) => (
+        <>
+          {tab === 'wall' && addPanel}
+          {wallPanel(tab)}
+          {overlay}
+        </>
       )}
-    </RoomShell>
+    </TabbedRoom>
   )
 }

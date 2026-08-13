@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { uid } from '../lib/id'
 import { logActivity } from './activity'
-import { deletePhoto, putPhoto } from '../lib/photos'
+import { putPhoto } from '../lib/photos'
 
 /**
  * Photo *metadata* lives in localStorage (small, synchronous).
@@ -22,7 +22,7 @@ interface GalleryState {
   addPhoto: (dataUrl: string, caption: string, tags: string[]) => Promise<void>
   updatePhoto: (id: string, patch: Partial<Omit<PhotoMeta, 'id'>>) => void
   togglePinned: (id: string) => void
-  removePhoto: (id: string) => Promise<void>
+  removePhoto: (id: string) => void
 }
 
 export const useGallery = create<GalleryState>()(
@@ -41,10 +41,11 @@ export const useGallery = create<GalleryState>()(
         set((s) => ({ photos: s.photos.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
       togglePinned: (id) =>
         set((s) => ({ photos: s.photos.map((p) => (p.id === id ? { ...p, pinned: !p.pinned } : p)) })),
-      removePhoto: async (id) => {
-        await deletePhoto(id)
-        set((s) => ({ photos: s.photos.filter((p) => p.id !== id) }))
-      },
+      /**
+       * Only the reference is dropped — the blob stays in IndexedDB so Undo
+       * can bring the photo back. Orphans are swept at startup by gcPhotos().
+       */
+      removePhoto: (id) => set((s) => ({ photos: s.photos.filter((p) => p.id !== id) })),
     }),
     { name: 'house:gallery', version: 1 },
   ),

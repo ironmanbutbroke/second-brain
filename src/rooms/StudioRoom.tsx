@@ -1,10 +1,15 @@
 import { useState } from 'react'
-import { RoomShell } from '../ui/RoomShell'
+import { TabbedRoom } from '../ui/RoomShell'
 import { Button, Chip, Empty, Input, Panel, PanelTitle, Textarea } from '../ui/kit'
 import { roomById } from './registry'
 import { useStudio, type CVEntry } from '../store/studio'
 
 const room = roomById('studio')
+
+const TABS = [
+  { id: 'cv', label: 'CV', icon: '\u{1F4C4}' },
+  { id: 'portfolio', label: 'Portfolio', icon: '\u{1F3A8}' },
+]
 
 const EntryEditor = ({
   entry,
@@ -62,7 +67,7 @@ const EntryEditor = ({
                 })
               }
               aria-label="Remove bullet"
-              className="opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100"
+              className="transition-colors hover:text-red-400"
             >
               ✕
             </button>
@@ -94,8 +99,7 @@ export default function StudioRoom() {
   const [linkUrl, setLinkUrl] = useState('')
   const [pieceTitle, setPieceTitle] = useState('')
 
-  return (
-    <RoomShell room={room}>
+  const cvPanels = (
       <div className="no-print space-y-5">
         <Panel accent={room.accent}>
           <PanelTitle
@@ -249,6 +253,10 @@ export default function StudioRoom() {
           </div>
         </Panel>
 
+      </div>
+  )
+
+  const portfolioPanel = (
         <Panel accent={room.accent}>
           <PanelTitle accent={room.accent}>Portfolio</PanelTitle>
           <div className="flex gap-2">
@@ -326,9 +334,9 @@ export default function StudioRoom() {
             ))}
           </div>
         </Panel>
-      </div>
+  )
 
-      {/* Clean print view — hidden on screen, shown when printing */}
+  const printSheet = (
       <div className="print-sheet">
         <h1 style={{ fontSize: 26, margin: 0 }}>{cv.name || 'Your Name'}</h1>
         <p style={{ margin: '2px 0 6px', fontSize: 14, fontStyle: 'italic' }}>{cv.headline}</p>
@@ -420,6 +428,16 @@ export default function StudioRoom() {
           </>
         )}
       </div>
-    </RoomShell>
+  )
+
+  return (
+    <TabbedRoom room={room} tabs={TABS}>
+      {(tab) => (
+        <>
+          {tab === 'portfolio' ? portfolioPanel : cvPanels}
+          {printSheet}
+        </>
+      )}
+    </TabbedRoom>
   )
 }

@@ -48,7 +48,7 @@ export const Button = ({
   accent?: string
 }) => {
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors min-h-[40px] disabled:opacity-40 disabled:cursor-not-allowed select-none'
+    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium transition-colors min-h-[40px] disabled:opacity-40 disabled:cursor-not-allowed select-none'
   const styles: Record<string, string> = {
     solid: 'text-night',
     ghost: 'border border-line text-ink hover:bg-panel-2 active:bg-panel-2',
@@ -145,6 +145,81 @@ export const Bar = ({ pct, accent }: { pct: number; accent: string }) => (
     />
   </div>
 )
+
+/**
+ * Always visible — never hover-gated. A touch screen has no hover, so a
+ * `group-hover:opacity-100` delete button simply does not exist on an iPad.
+ */
+export const DeleteButton = ({
+  onClick,
+  label,
+  className = '',
+}: {
+  onClick: () => void
+  label: string
+  className?: string
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={label}
+    title={label}
+    className={`shrink-0 rounded-lg px-2 py-1 text-sm leading-none text-ink-faint/70 transition-colors hover:bg-red-950/40 hover:text-red-400 active:bg-red-950/60 active:text-red-400 ${className}`}
+  >
+    ✕
+  </button>
+)
+
+/** −/+ stepper used for weights, lecture counts and anything else countable. */
+export const Stepper = ({
+  value,
+  onChange,
+  step = 1,
+  min = 0,
+  max,
+  suffix,
+  accent,
+}: {
+  value: number
+  onChange: (next: number) => void
+  step?: number
+  min?: number
+  max?: number
+  suffix?: string
+  accent?: string
+}) => {
+  const set = (next: number) => {
+    const clamped = Math.max(min, max !== undefined ? Math.min(max, next) : next)
+    onChange(Number(clamped.toFixed(2)))
+  }
+  return (
+    <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-night/50">
+      <button
+        type="button"
+        onClick={() => set(value - step)}
+        aria-label="Decrease"
+        className="min-h-[36px] w-9 rounded-l-xl text-ink-dim transition-colors active:bg-panel-2"
+      >
+        −
+      </button>
+      <span
+        className="min-w-[3.5rem] text-center text-sm font-medium tabular-nums"
+        style={{ color: accent ?? 'var(--color-ink)' }}
+      >
+        {value}
+        {suffix}
+      </span>
+      <button
+        type="button"
+        onClick={() => set(value + step)}
+        aria-label="Increase"
+        className="min-h-[36px] w-9 rounded-r-xl text-ink-dim transition-colors active:bg-panel-2"
+      >
+        +
+      </button>
+    </div>
+  )
+}
 
 export const IconButton = ({
   children,

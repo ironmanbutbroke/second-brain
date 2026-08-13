@@ -9,19 +9,41 @@ iPad and it behaves like a real app — full screen, works offline.
 
 ## The rooms
 
-| Room | What lives there |
+Every room is split into **tabs** across the top — one page per thing, no endless scrolling.
+The tab you were last on is remembered, so you come back to where you left.
+
+| Room | Tabs |
 |---|---|
-| 🏠 **The Hall** | Every door, the last thing you did behind each one, today/this week/this month, your pinned vibe photos, and **The Mirror** |
-| 📚 **Study & Library** | A session timer + log, a reading list (to-read → reading → done, with takeaways), and **rabbit holes** — topics you want to go deep on later |
-| 🛠️ **The Workshop** | Projects with status, progress, notes and a next action; a work-session log |
-| ✅ **To-Do Room** | Today's tasks by priority, plus anything left behind from earlier days |
-| 🗓️ **Planning Room** | Daily / weekly / monthly plans, and a habit tracker with streaks and success rates |
-| 🏋️ **Gym Room** | Your program tracked session by session, and a weight log with a progression line per exercise |
-| 🖼️ **Vibes Gallery** | Pictures of the life you want. Pin favorites and they hang on the wall in the Hall |
-| 🏆 **Trophy Room** | Future achievements with milestones and dates, a trophy wall, and a nudge drawn from your own goals |
-| 💼 **CV & Portfolio** | A structured CV editor and portfolio, with a clean print stylesheet → save as PDF |
-| 🔔 **Utility Room** | Pill and subscription reminders, and a money tracker with monthly totals by category |
+| 🏠 **The Hall** | Every door with the last thing you did behind it, today/this week/this month, your pinned vibe photos, and **The Mirror** |
+| 📚 **Study & Library** | **Desk** (session timer + log) · **Courses** (uni courses with textbook covers and lecture progress) · **Exams** (marks, percentages, lectures covered) · **Library** (list or table view with covers, authors, page counts) · **Rabbit Holes** (a honeycomb of things to go deep on) |
+| 🏋️ **Gym Room** | **Course** (program session by session) · **Exercises** (an A/B/C split table with photos, sets × reps and working weights) · **Meals** (what you ate and when, by day) |
+| 🛠️ **The Workshop** | **Projects** (status, progress, next action) · **Log** (work sessions) |
+| ✅ **To-Do Room** | **Today** (by priority) · **Left behind** (unfinished from earlier days) |
+| 🗓️ **Planning Room** | **Plans** (day / week / month) · **Habits** (streaks and success rates) |
+| 🖼️ **Vibes Gallery** | **The wall** · **Pinned** — pictures of the life you want; pinned ones hang in the Hall |
+| 🏆 **Trophy Room** | **Chasing** (goals with milestones and dates) · **Trophies** (what you've won) |
+| 💼 **CV & Portfolio** | **CV** · **Portfolio** — with a clean print stylesheet → save as PDF |
+| 🔔 **Utility Room** | **Reminders** (pills, subscriptions) · **Money** (monthly totals by category) |
 | 🗝️ **Keys & Backups** | Your API key, backup export/import, install instructions |
+
+### Nothing is ever stuck
+
+Every single thing you log can be deleted — a task, a lift, a meal, a photo, a habit, a `$50`
+you typed by mistake. Delete buttons are always visible (no hovering, which doesn't exist on a
+touch screen), and every delete drops an **Undo** bar at the bottom for a few seconds.
+
+### The exercise table
+
+The Exercises tab splits your training into **A** (chest · triceps · shoulders), **B** (legs ·
+abs) and **C** (back · biceps) — rename them to whatever your split actually is. Each exercise
+carries a photo, sets × reps, and a working weight with −/+ buttons. Bumping the weight also
+writes it to your lift history, so the progression line for that exercise updates as you go.
+
+### Rabbit holes
+
+A honeycomb of hexagons, sized and coloured by how big the hole is: **red** for the big,
+important ones, **amber** for good-to-know, **teal** for small curiosities. Tap one to rename it,
+recolour it, mark it explored, or delete it.
 
 ## The Mirror
 
