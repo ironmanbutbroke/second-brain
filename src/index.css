@@ -53,6 +53,76 @@ body {
 }
 .candle-flicker { animation: flicker 4.5s ease-in-out infinite; }
 
+/* ---------------------------------------------------------------- the Hall
+   Peter's room: webs in the corners, a blueprint wash, photos taped up.
+   Everything here is Hall-only — the rooms keep their own light. */
+
+/* Webs re-tension as you walk in rather than just fading up. */
+@keyframes web-tension {
+  from { opacity: 0; transform: scale(1.06); }
+  to   { opacity: var(--web-opacity, 0.5); transform: scale(1); }
+}
+.web-strand { animation: web-tension 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+
+/* Spider-sense: only ever runs when something is genuinely late, so the
+   pulse keeps its meaning. */
+@keyframes spider-sense {
+  0%, 100% { opacity: 0.30; filter: drop-shadow(0 0 0 rgba(230, 40, 63, 0)); }
+  50%      { opacity: 0.85; filter: drop-shadow(0 0 10px rgba(230, 40, 63, 0.55)); }
+}
+.web-alert { animation: spider-sense 1.9s ease-in-out infinite; }
+
+@keyframes sense-text {
+  0%, 100% { opacity: 0.75; }
+  50%      { opacity: 1; }
+}
+.sense-text { animation: sense-text 1.9s ease-in-out infinite; }
+
+/* Doors swing in one after another instead of appearing all at once. */
+@keyframes door-swing {
+  from { opacity: 0; transform: perspective(900px) rotateY(-14deg) translateY(10px); }
+  to   { opacity: 1; transform: perspective(900px) rotateY(0) translateY(0); }
+}
+.door-swing { animation: door-swing 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+
+/* Faint blueprint grid behind the Hall — pinned-up, hand-made. */
+.blueprint {
+  background-image:
+    linear-gradient(rgba(140, 170, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(140, 170, 255, 0.055) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Photos on the vibe wall look stuck up with tape. */
+.taped::before,
+.taped::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 34px;
+  height: 15px;
+  background: rgba(237, 227, 210, 0.14);
+  border: 1px solid rgba(237, 227, 210, 0.10);
+  z-index: 2;
+  pointer-events: none;
+}
+.taped::before { left: 6px; transform: rotate(-7deg); }
+.taped::after { right: 6px; transform: rotate(6deg); }
+
+/* Etched glass lettering: light text with an inset highlight, not grey text. */
+.etched {
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.30),
+    0 -1px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* The Clinic door opening. */
+@keyframes door-open {
+  from { opacity: 1; }
+  to   { opacity: 0; transform: perspective(1200px) rotateY(-72deg); transform-origin: left center; }
+}
+.door-opening { animation: door-open 0.42s ease-in both; }
+
 /* Scrollbars that don't ruin the mood */
 * { scrollbar-width: thin; scrollbar-color: #3a2f22 transparent; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }

@@ -6,6 +6,7 @@ import { UndoToast } from './ui/UndoToast'
 // Rooms load on demand so the Hall opens fast on a tablet.
 const Hall = lazy(() => import('./rooms/Hall'))
 const StudyRoom = lazy(() => import('./rooms/StudyRoom'))
+const ClinicRoom = lazy(() => import('./rooms/ClinicRoom'))
 const WorkRoom = lazy(() => import('./rooms/WorkRoom'))
 const TodoRoom = lazy(() => import('./rooms/TodoRoom'))
 const PlanningRoom = lazy(() => import('./rooms/PlanningRoom'))
@@ -29,6 +30,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Hall />} />
           <Route path="/study" element={<StudyRoom />} />
+          <Route path="/clinic" element={<ClinicRoom />} />
           <Route path="/work" element={<WorkRoom />} />
           <Route path="/todo" element={<TodoRoom />} />
           <Route path="/planning" element={<PlanningRoom />} />

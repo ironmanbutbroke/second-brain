@@ -13,6 +13,7 @@ import {
   Stat,
   Stepper,
 } from '../ui/kit'
+import { BarChart } from '../ui/BarChart'
 import { PhotoPicker } from '../ui/PhotoPicker'
 import { PhotoImg } from '../ui/PhotoImg'
 import { roomById } from './registry'
@@ -72,6 +73,16 @@ const DeskTab = () => {
   const prevWeek = useMemo(() => {
     const keys = new Set(lastNDayKeys(14).slice(0, 7))
     return s.sessions.filter((x) => keys.has(dayKey(new Date(x.at)))).reduce((a, x) => a + x.minutes, 0)
+  }, [s.sessions])
+
+  const dailyMinutes = useMemo(() => {
+    const days = lastNDayKeys(14)
+    const totals = new Map<string, number>()
+    for (const x of s.sessions) {
+      const d = dayKey(new Date(x.at))
+      totals.set(d, (totals.get(d) ?? 0) + x.minutes)
+    }
+    return days.map((d) => ({ label: d.slice(8), value: totals.get(d) ?? 0 }))
   }, [s.sessions])
 
   return (
@@ -163,6 +174,15 @@ const DeskTab = () => {
         />
         <Stat label="sessions" value={s.sessions.length} />
       </div>
+
+      {s.sessions.length > 0 && (
+        <div className="mt-4 rounded-xl border border-line/50 bg-night/30 p-3">
+          <p className="mb-2 text-[11px] uppercase tracking-wider text-ink-faint">
+            Minutes per day, last 14
+          </p>
+          <BarChart bars={dailyMinutes} accent={room.accent} unit="minutes" />
+        </div>
+      )}
 
       {s.sessions.length > 0 && (
         <ul className="mt-4 space-y-1.5">

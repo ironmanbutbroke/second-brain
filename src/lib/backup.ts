@@ -1,4 +1,5 @@
 import { allPhotos, clearPhotos, restorePhotos } from './photos'
+import { useSettings } from '../store/settings'
 
 /**
  * Every persisted store writes to a `house:*` localStorage key.
@@ -16,6 +17,8 @@ const STORE_KEYS = [
   'house:studio',
   'house:utility',
   'house:settings',
+  'house:ritual',
+  'house:medical',
 ] as const
 
 export interface Backup {
@@ -61,6 +64,8 @@ export const downloadBackup = async (includeApiKey: boolean) => {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  // recorded after the file is handed over, so the Hall's nudge tracks real exports
+  useSettings.getState().markBackedUp()
 }
 
 export const restoreBackup = async (file: File): Promise<void> => {

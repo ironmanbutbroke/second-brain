@@ -6,6 +6,7 @@ import { useWork } from '../store/work'
 import { useGym, type MealLabel } from '../store/gym'
 import { useDreams } from '../store/dreams'
 import { useUtility, type MoneyKind, type Recurrence, type ReminderKind } from '../store/utility'
+import { useMedical, type RefKind } from '../store/medical'
 import { monthKey, todayKey, weekKey } from '../lib/dates'
 
 /**
@@ -225,6 +226,56 @@ export const TOOL_DEFS: Anthropic.Beta.Messages.BetaToolUnion[] = [
       required: ['kind', 'amount', 'category'],
     },
   },
+  {
+    name: 'add_flashcard',
+    description:
+      'Add a spaced-repetition flashcard to a deck in the Diagnostics room. Use this when they are studying medicine and something is worth remembering. Keep the front to ONE question — a card that asks two things is a card they will keep missing.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        deck: { type: 'string', description: 'Anatomy, Pharm, Path, Micro…' },
+        front: { type: 'string', description: 'The question or prompt' },
+        back: { type: 'string', description: 'The answer' },
+      },
+      required: ['deck', 'front', 'back'],
+    },
+  },
+  {
+    name: 'add_case',
+    description:
+      'Open a case file in the Diagnostics room, optionally with a starting differential list to rank and work through.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        complaint: { type: 'string', description: 'Presenting complaint' },
+        one_liner: { type: 'string', description: 'e.g. "34F, 3 days of pleuritic chest pain"' },
+        differentials: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Most likely first',
+        },
+      },
+      required: ['complaint'],
+    },
+  },
+  {
+    name: 'add_reference',
+    description:
+      'Add a drug or condition to their personal reference in the Diagnostics room.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['drug', 'condition'] },
+        name: { type: 'string' },
+        category: { type: 'string', description: 'Drug class or body system' },
+        mechanism: { type: 'string' },
+        indications: { type: 'string' },
+        adverse: { type: 'string' },
+        notes: { type: 'string' },
+      },
+      required: ['kind', 'name'],
+    },
+  },
 ]
 
 const findByName = <T extends { name?: string; title?: string }>(
@@ -376,6 +427,47 @@ export const EXECUTORS: Record<string, Executor> = {
       label: `${kind === 'income' ? '💰' : '💸'} ${amount} ${category}`,
       result: `Logged ${kind} of ${amount} in "${category}".`,
     }
+  },
+
+  add_flashcard: (i) => {
+    const deck = str(i.deck, 'General')
+    const front = str(i.front)
+    useMedical.getState().addCard(deck, front, str(i.back))
+    return { label: `🃏 ${deck}: ${front}`, result: `Added a card to ${deck}, due today.` }
+  },
+
+  add_case: (i) => {
+    const complaint = str(i.complaint)
+    const m = useMedical.getState()
+    m.addCase(complaint)
+    const created = useMedical.getState().cases[0]
+    const oneLiner = str(i.one_liner)
+    if (oneLiner) m.updateCase(created.id, { oneLiner })
+    const diffs = Array.isArray(i.differentials) ? i.differentials : []
+    for (const d of diffs) {
+      const name = str(d)
+      if (name) useMedical.getState().addDifferential(created.id, name)
+    }
+    return {
+      label: `🧾 case: ${complaint}`,
+      result: `Opened case "${complaint}" with ${diffs.length} differential(s) to rank.`,
+    }
+  },
+
+  add_reference: (i) => {
+    const kind = str(i.kind, 'drug') as RefKind
+    const name = str(i.name)
+    const m = useMedical.getState()
+    m.addRef(kind, name)
+    const created = useMedical.getState().refs[0]
+    m.updateRef(created.id, {
+      category: str(i.category) || undefined,
+      mechanism: str(i.mechanism) || undefined,
+      indications: str(i.indications) || undefined,
+      adverse: str(i.adverse) || undefined,
+      notes: str(i.notes) || undefined,
+    })
+    return { label: `💊 ${name}`, result: `Added ${kind} "${name}" to the reference.` }
   },
 }
 

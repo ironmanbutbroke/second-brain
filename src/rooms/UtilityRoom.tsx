@@ -13,6 +13,8 @@ import {
 } from '../store/utility'
 import { removeWithUndo } from '../store/undo'
 import { fmtDay, monthKey, todayKey } from '../lib/dates'
+import { CURRENCIES, currencyBySymbol, fmtMoney } from '../lib/money'
+import { BarChart } from '../ui/BarChart'
 
 const room = roomById('utility')
 
@@ -127,7 +129,7 @@ const RemindersTab = () => {
           <Input
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
-            placeholder={`${cur} per month`}
+            placeholder={`${currencyBySymbol(cur).code} per month`}
             inputMode="decimal"
             className="sm:w-40"
           />
@@ -170,8 +172,7 @@ const RemindersTab = () => {
               </span>
               {r.amount !== undefined && (
                 <span className="text-xs tabular-nums text-ink-dim">
-                  {cur}
-                  {r.amount}/mo
+                  {fmtMoney(r.amount, cur)}/mo
                 </span>
               )}
               <span className="hidden text-[11px] text-ink-faint sm:inline">
@@ -208,6 +209,28 @@ const MoneyTab = () => {
   const subsCost = monthlySubscriptionCost(u.reminders)
   const cur = u.currency
 
+  // Six months of in vs out, side by side — a net number alone hides which
+  // half moved.
+  const months = useMemo(() => {
+    const out: { key: string; label: string }[] = []
+    const now = new Date()
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+      out.push({
+        key: monthKey(d),
+        label: d.toLocaleDateString(undefined, { month: 'short' }),
+      })
+    }
+    return out.map((m) => {
+      const inM = u.money.filter((e) => e.day.startsWith(m.key))
+      return {
+        ...m,
+        income: inM.filter((e) => e.kind === 'income').reduce((a, e) => a + e.amount, 0),
+        expense: inM.filter((e) => e.kind === 'expense').reduce((a, e) => a + e.amount, 0),
+      }
+    })
+  }, [u.money])
+
   const byCategory = useMemo(() => {
     const mk = monthKey()
     const map = new Map<string, number>()
@@ -229,9 +252,9 @@ const MoneyTab = () => {
             className="!min-h-[32px] !py-1 text-xs"
             aria-label="Currency"
           >
-            {['$', '€', '£', '₺', '﷼', '₹', '¥'].map((c) => (
-              <option key={c} value={c}>
-                {c}
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.symbol}>
+                {c.symbol} {c.code}
               </option>
             ))}
           </Select>
@@ -241,19 +264,18 @@ const MoneyTab = () => {
       </PanelTitle>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="in this month" value={`${cur}${totals.income.toFixed(0)}`} />
-        <Stat label="out this month" value={`${cur}${totals.expense.toFixed(0)}`} />
+        <Stat label="in this month" value={fmtMoney(totals.income, cur, { compact: true })} />
+        <Stat label="out this month" value={fmtMoney(totals.expense, cur, { compact: true })} />
         <Stat
           label="net"
           value={
             <span style={{ color: totals.net >= 0 ? '#84c284' : '#e07070' }}>
               {totals.net >= 0 ? '+' : ''}
-              {cur}
-              {totals.net.toFixed(0)}
+              {fmtMoney(totals.net, cur, { compact: true })}
             </span>
           }
         />
-        <Stat label="subscriptions" value={`${cur}${subsCost.toFixed(0)}`} hint="per month" />
+        <Stat label="subscriptions" value={fmtMoney(subsCost, cur, { compact: true })} hint="per month" />
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-[auto_1fr_1fr_auto]">
@@ -292,6 +314,26 @@ const MoneyTab = () => {
         className="mt-2 text-sm"
       />
 
+      {u.money.length > 0 && (
+        <div className="mt-4 rounded-xl border border-line/50 bg-night/30 p-3">
+          <div className="mb-2 flex items-baseline justify-between">
+            <p className="text-[11px] uppercase tracking-wider text-ink-faint">In vs out</p>
+            <p className="text-[10px] text-ink-faint">
+              <span style={{ color: '#84c284' }}>■</span> in{' '}
+              <span style={{ color: '#e07070' }}>■</span> out
+            </p>
+          </div>
+          <BarChart
+            bars={months.flatMap((m) => [
+              { label: m.label, value: m.income, color: '#84c284' },
+              { label: '', value: m.expense, color: '#e07070' },
+            ])}
+            accent={room.accent}
+            unit={currencyBySymbol(cur).code}
+          />
+        </div>
+      )}
+
       {byCategory.length > 0 && (
         <div className="mt-4">
           <p className="mb-2 text-xs uppercase tracking-wider text-ink-faint">This month by category</p>
@@ -305,9 +347,8 @@ const MoneyTab = () => {
                     style={{ width: `${(amt / byCategory[0][1]) * 100}%`, background: room.accent }}
                   />
                 </div>
-                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-ink">
-                  {cur}
-                  {amt.toFixed(0)}
+                <span className="w-20 shrink-0 text-right text-xs tabular-nums text-ink">
+                  {fmtMoney(amt, cur, { compact: true })}
                 </span>
               </div>
             ))}
@@ -327,8 +368,7 @@ const MoneyTab = () => {
               style={{ color: e.kind === 'income' ? '#84c284' : '#e07070' }}
             >
               {e.kind === 'income' ? '+' : '−'}
-              {cur}
-              {e.amount}
+              {fmtMoney(e.amount, cur)}
             </span>
             <Chip accent={room.accent}>{e.category}</Chip>
             <span className="flex-1 truncate text-ink-faint">{e.note}</span>
@@ -337,7 +377,7 @@ const MoneyTab = () => {
               label={`Delete ${e.category} entry`}
               onClick={() =>
                 removeWithUndo(
-                  `${e.kind === 'income' ? '+' : '−'}${cur}${e.amount} ${e.category}`,
+                  `${e.kind === 'income' ? '+' : '−'}${fmtMoney(e.amount, cur)} ${e.category}`,
                   useUtility,
                   ['money'],
                   () => u.removeMoney(e.id),

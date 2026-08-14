@@ -25,7 +25,8 @@ import {
   type SplitId,
 } from '../store/gym'
 import { removeWithUndo } from '../store/undo'
-import { fmtDay, fmtTimeAgo, todayKey } from '../lib/dates'
+import { dayKey, fmtDay, fmtTimeAgo, lastNDayKeys, todayKey } from '../lib/dates'
+import { BarChart } from '../ui/BarChart'
 
 const room = roomById('gym')
 
@@ -440,6 +441,16 @@ const CourseTab = () => {
   const [progName, setProgName] = useState('')
   const [progCount, setProgCount] = useState(12)
 
+  const dailyVolume = useMemo(() => {
+    const days = lastNDayKeys(14)
+    const totals = new Map<string, number>()
+    for (const l of g.lifts) {
+      const d = dayKey(new Date(l.at))
+      totals.set(d, (totals.get(d) ?? 0) + l.weight * l.sets * l.reps)
+    }
+    return days.map((d) => ({ label: d.slice(8), value: totals.get(d) ?? 0 }))
+  }, [g.lifts])
+
   return (
     <Panel accent={room.accent}>
       <PanelTitle accent={room.accent}>Course in progress</PanelTitle>
@@ -528,6 +539,16 @@ const CourseTab = () => {
             <Stat label="exercises" value={new Set(g.lifts.map((l) => l.exercise)).size} />
             <Stat label="heaviest" value={`${Math.max(...g.lifts.map((l) => l.weight))}kg`} />
           </div>
+
+          {/* Tonnage, not weight: sets × reps × kg is the number that actually
+              tells you whether the week was bigger than the last one. */}
+          <div className="mb-3 rounded-xl border border-line/50 bg-night/30 p-3">
+            <p className="mb-2 text-[11px] uppercase tracking-wider text-ink-faint">
+              Volume per day, last 14
+            </p>
+            <BarChart bars={dailyVolume} accent={room.accent} unit="kg lifted" />
+          </div>
+
           <ul className="space-y-1.5">
             {g.lifts.slice(0, 8).map((l) => (
               <li

@@ -8,7 +8,10 @@ import { useDreams, goalProgress } from '../store/dreams'
 import { useGallery } from '../store/gallery'
 import { isReminderDue, monthTotals, monthlySubscriptionCost, useUtility } from '../store/utility'
 import { useSettings } from '../store/settings'
+import { useRitual, recentReflections } from '../store/ritual'
+import { dueCards, useMedical } from '../store/medical'
 import { dayKey, daysBetween, lastNDayKeys, monthKey, todayKey, weekKey } from '../lib/dates'
+import { fmtMoney } from '../lib/money'
 import { HALL_DOORS, type RoomId } from '../rooms/registry'
 
 export interface Insight {
@@ -43,6 +46,23 @@ export interface HouseDigest {
   money: { currency: string; income: number; expense: number; net: number; subscriptions: number; topCategories: [string, number][] }
   reminders: { dueToday: string[]; total: number }
   gallery: { photos: number; pinned: number; tags: string[] }
+  medical: {
+    openCases: { complaint: string; differentials: number; ruledOut: number }[]
+    closedCases: number
+    cardsDue: number
+    cardsTotal: number
+    mastered: number
+    weakCards: string[]
+    decks: string[]
+    refs: number
+  }
+  ritual: {
+    morningDone: boolean
+    eveningDone: boolean
+    focus: { text: string; done: boolean }[]
+    tomorrowFirst: string
+    recentReflections: { day: string; text: string }[]
+  }
   neglectedRooms: { room: string; daysAgo: number | null }[]
   recentActivity: string[]
   previousAnswers: { question: string; answer: string }[]
@@ -61,6 +81,9 @@ export const buildDigest = (): HouseDigest => {
   const utility = useUtility.getState()
   const activity = useActivity.getState()
   const settings = useSettings.getState()
+  const medical = useMedical.getState()
+  const ritualState = useRitual.getState()
+  const todayRitual = ritualState.days[today]
 
   const week1 = new Set(lastNDayKeys(7))
   const week2 = new Set(lastNDayKeys(14).slice(0, 7))
@@ -194,6 +217,41 @@ export const buildDigest = (): HouseDigest => {
       pinned: gallery.photos.filter((p) => p.pinned).length,
       tags: [...new Set(gallery.photos.flatMap((p) => p.tags))].slice(0, 12),
     },
+    medical: {
+      openCases: medical.cases
+        .filter((c) => !c.closed)
+        .slice(0, 8)
+        .map((c) => ({
+          complaint: c.complaint,
+          differentials: c.differentials.length,
+          ruledOut: c.differentials.filter((d) => d.verdict === false).length,
+        })),
+      closedCases: medical.cases.filter((c) => c.closed).length,
+      cardsDue: dueCards(medical.cards, today).length,
+      cardsTotal: medical.cards.length,
+      mastered: medical.cards.filter((c) => c.box >= 5).length,
+      // the cards you keep forgetting — the ones actually worth talking about
+      weakCards: medical.cards
+        .filter((c) => c.lapses >= 2)
+        .sort((a, b) => b.lapses - a.lapses)
+        .slice(0, 6)
+        .map((c) => `${c.deck}: ${c.front}`),
+      decks: [...new Set(medical.cards.map((c) => c.deck))],
+      refs: medical.refs.length,
+    },
+    ritual: {
+      morningDone: !!todayRitual?.morningDoneAt,
+      eveningDone: !!todayRitual?.eveningDoneAt,
+      focus: (todayRitual?.focus ?? []).map((f) => ({
+        text: f,
+        done: !!todayRitual?.doneFocus.includes(f),
+      })),
+      tomorrowFirst: todayRitual?.tomorrowFirst ?? '',
+      recentReflections: recentReflections(ritualState.days, 7).map((r) => ({
+        day: r.day,
+        text: r.reflection,
+      })),
+    },
     neglectedRooms: neglected,
     recentActivity: activity.log.slice(0, 25).map((e) => `${e.action}: ${e.label}`),
     previousAnswers: settings.reviewAnswers.slice(0, 6).map((a) => ({ question: a.question, answer: a.answer })),
@@ -267,7 +325,7 @@ export const localInsights = (d: HouseDigest): Insight[] => {
       out.push({
         tone: 'warn',
         room: 'utility',
-        text: `Subscriptions are ${d.money.currency}${d.money.subscriptions}/mo — about ${subShare}% of what you spent this month. Worth a cull?`,
+        text: `Subscriptions are ${fmtMoney(d.money.subscriptions, d.money.currency)}/mo — about ${subShare}% of what you spent this month. Worth a cull?`,
       })
     }
     out.push({
@@ -275,8 +333,8 @@ export const localInsights = (d: HouseDigest): Insight[] => {
       room: 'utility',
       text:
         d.money.net >= 0
-          ? `You're up ${d.money.currency}${d.money.net.toFixed(0)} this month.`
-          : `You're down ${d.money.currency}${Math.abs(d.money.net).toFixed(0)} this month.`,
+          ? `You're up ${fmtMoney(d.money.net, d.money.currency)} this month.`
+          : `You're down ${fmtMoney(Math.abs(d.money.net), d.money.currency)} this month.`,
     })
   }
 
@@ -305,6 +363,43 @@ export const localInsights = (d: HouseDigest): Insight[] => {
       room: 'study',
       text: `${gradedExams.length} exam${gradedExams.length === 1 ? '' : 's'} marked so far — latest: ${gradedExams[0].title} ${gradedExams[0].mark}.`,
     })
+
+  if (d.medical.cardsDue > 0)
+    out.push({
+      tone: d.medical.cardsDue > 30 ? 'warn' : 'good',
+      room: 'clinic',
+      text:
+        d.medical.cardsDue > 30
+          ? `${d.medical.cardsDue} flashcards are due — the pile grows fast. Do 20 now, the rest tomorrow.`
+          : `${d.medical.cardsDue} flashcard${d.medical.cardsDue === 1 ? '' : 's'} due today. Ten minutes clears it.`,
+    })
+  if (d.medical.weakCards.length >= 3)
+    out.push({
+      tone: 'warn',
+      room: 'clinic',
+      text: `These keep slipping: ${d.medical.weakCards.slice(0, 3).join('; ')}. Rewrite them shorter — a card you miss twice is usually a card asking two questions.`,
+    })
+  if (d.medical.openCases.length) {
+    const stale = d.medical.openCases.filter((c) => c.differentials < 3)
+    if (stale.length)
+      out.push({
+        tone: 'idle',
+        room: 'clinic',
+        text: `${stale.length} open case${stale.length === 1 ? ' has' : 's have'} under three differentials. The value is in forcing a wider list before you narrow.`,
+      })
+  }
+
+  if (d.ritual.focus.length) {
+    const done = d.ritual.focus.filter((f) => f.done).length
+    out.push({
+      tone: done === d.ritual.focus.length ? 'good' : 'idle',
+      room: 'planning',
+      text:
+        done === d.ritual.focus.length
+          ? `All ${done} of today's focus items are done. That's a full day.`
+          : `${done}/${d.ritual.focus.length} of today's focus done — next up: ${d.ritual.focus.find((f) => !f.done)?.text}.`,
+    })
+  }
 
   for (const n of d.neglectedRooms.slice(0, 2)) {
     // Room names like "The Workshop" already carry their article.

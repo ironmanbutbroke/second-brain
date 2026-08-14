@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Empty, Input, Panel, PanelTitle } from '../ui/kit'
-import { buildDigest, localInsights, reviewQuestions } from '../ai/digest'
+import { localInsights, reviewQuestions } from '../ai/digest'
+import { useHouseDigest } from '../ai/useHouseDigest'
 import { friendlyError, generateReview } from '../ai/client'
 import { useSettings } from '../store/settings'
 import { fmtTimeAgo } from '../lib/dates'
@@ -18,7 +19,7 @@ export const Mirror = () => {
   const [error, setError] = useState('')
   const [answers, setAnswers] = useState<Record<string, string>>({})
 
-  const digest = useMemo(() => buildDigest(), [])
+  const digest = useHouseDigest()
   const insights = useMemo(() => localInsights(digest), [digest])
   const localQuestions = useMemo(() => reviewQuestions(digest), [digest])
 
